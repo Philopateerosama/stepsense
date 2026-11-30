@@ -1,0 +1,1009 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StepSense — Foot Pressure Explorer</title>
+<style>
+:root{
+  --bg:#0a1020; --bg2:#0e1730; --card:#111b33; --card2:#16223f; --line:#243255;
+  --text:#e8eefc; --muted:#93a3c7; --accent:#2dd4bf; --accent2:#38bdf8; --warn:#fb923c; --bad:#ef4444; --ok:#22c55e;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:"Segoe UI",system-ui,-apple-system,"Cairo","Noto Sans Arabic",Roboto,Arial,sans-serif;
+  background:radial-gradient(1100px 600px at 15% -10%,#13284f 0%,transparent 60%),
+             radial-gradient(900px 500px at 100% 0%,#0f3a45 0%,transparent 55%),var(--bg);
+  background-attachment:fixed;
+  color:var(--text);min-height:100vh;line-height:1.5;
+}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 0 6px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;letter-spacing:.3px}
+.logo{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));color:#06121f;font-size:16px}
+.lang{background:var(--card);border:1px solid var(--line);color:var(--text);padding:8px 14px;border-radius:999px;cursor:pointer;font:inherit;font-size:14px}
+.lang:hover{border-color:var(--accent)}
+.hero{padding:6px 0 14px;max-width:760px}
+.hero h1{font-size:clamp(26px,4.6vw,40px);line-height:1.15;margin:0 0 8px;
+  background:linear-gradient(90deg,#fff,#9be7ff 60%,var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{margin:0;color:var(--muted);font-size:15px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 0 14px;scrollbar-width:thin;position:sticky;top:0;z-index:20;background:linear-gradient(180deg,var(--bg) 70%,transparent)}
+.tabs button{flex:0 0 auto;background:var(--card);border:1px solid var(--line);color:var(--muted);padding:9px 16px;border-radius:999px;cursor:pointer;font:inherit;font-size:14px;font-weight:600;white-space:nowrap}
+.tabs button:hover{color:var(--text);border-color:var(--accent2)}
+.tabs button.on{color:#04121c;background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent}
+.panel{display:none;padding-bottom:26px}
+.panel.on{display:block}
+.grid{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:18px;align-items:start}
+.card{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:18px}
+.card h2{margin:0 0 6px;font-size:20px}
+.card h3{margin:0 0 4px;font-size:16px}
+.card .lead{margin:0 0 14px;color:var(--muted);font-size:14px}
+.viz{position:sticky;top:58px}
+.canvaswrap{position:relative;width:min(100%,340px,max(200px,calc((100vh - 280px)*.469)));margin:0 auto;aspect-ratio:300/640}
+canvas{width:100%;height:100%;display:block;border-radius:14px;background:#0b1427;border:1px solid var(--line)}
+.tag{position:absolute;top:10px;inset-inline-start:10px;font-size:12px;color:var(--muted);background:#0b1427cc;border:1px solid var(--line);padding:3px 9px;border-radius:999px}
+.phase{position:absolute;bottom:10px;inset-inline:10px;text-align:center;font-weight:600;font-size:14px;background:#0b1427d9;border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.tip{position:absolute;pointer-events:none;background:#050a16f2;border:1px solid var(--line);padding:5px 9px;border-radius:8px;font-size:12px;display:none;white-space:nowrap;z-index:5}
+.legend{margin-top:14px}
+.legend .bar{height:10px;border-radius:6px;background:linear-gradient(90deg,#1b2cc1,#1d9bf0 20%,#22c55e 40%,#facc15 60%,#fb923c 80%,#ef4444)}
+.legend .lab{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:5px}
+.stack{display:grid;gap:0}
+.ctl{margin-bottom:16px}
+.ctl:last-child{margin-bottom:0}
+.ctl label,.ctl .lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--muted);margin-bottom:8px;font-weight:600;text-transform:uppercase;letter-spacing:.6px}
+.ctl .val{color:var(--text);font-size:15px;text-transform:none;letter-spacing:0;direction:ltr;unicode-bidi:isolate}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+select{background:#0d1730;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;width:100%}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.seg button{background:#0d1730;border:1px solid var(--line);color:var(--text);padding:10px 6px;border-radius:12px;cursor:pointer;font:inherit;font-size:14px;transition:.15s;display:flex;flex-direction:column;align-items:center;gap:2px}
+.seg button .ic{font-size:18px}
+.seg button:hover{border-color:var(--accent2)}
+.seg button.on{background:linear-gradient(180deg,#0f3b46,#0c2d3d);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.row{display:flex;gap:10px;align-items:center}
+.btn{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#04121c;border:0;padding:10px 16px;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;min-width:96px}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:16px}
+.m{background:#0d1730;border:1px solid var(--line);border-radius:14px;padding:12px}
+.m .k{font-size:12px;color:var(--muted)}
+.m .v{font-size:24px;font-weight:700;line-height:1.25}
+.m .v.sm{font-size:17px}
+[dir=rtl] .m .v{direction:ltr;text-align:right;unicode-bidi:isolate}
+.m .u{font-size:12px;color:var(--muted);margin-inline-start:4px;font-weight:500}
+.m .def{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.35}
+.bars .b{margin-bottom:10px}
+.bars .t{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;color:var(--muted)}
+.bars .t span:last-child{color:var(--text);font-weight:600}
+.track{height:9px;border-radius:6px;background:#0b1427;overflow:hidden;border:1px solid var(--line)}
+.fill{height:100%;border-radius:6px;background:linear-gradient(90deg,var(--accent2),var(--accent));width:0;transition:width .12s linear}
+.note{font-size:13px;color:var(--muted);border-inline-start:3px solid var(--accent);padding:6px 12px;background:#0d1730;border-radius:8px;margin-top:14px}
+.graph{margin-bottom:16px}.graph .gt{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
+.graph canvas,.chart{width:100%;height:130px;display:block;background:#0b1427;border:1px solid var(--line);border-radius:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.minis{display:grid;gap:14px;justify-items:center}
+.minis.c2{grid-template-columns:1fr 1fr}.minis.c3{grid-template-columns:repeat(3,1fr)}
+.mini{width:100%;max-width:170px;aspect-ratio:300/640;height:auto}
+.mini-box{text-align:center;font-size:13px;color:var(--muted);width:100%}
+.mini-box b{color:var(--text);display:block;font-size:14px;margin-bottom:6px}
+.stat{font-size:13px;color:var(--text);margin-top:6px}
+.stat em{font-style:normal;color:var(--accent);font-weight:700}
+.pipe{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:6px 0 14px}
+.pipe button{background:#0d1730;border:1px solid var(--line);color:var(--text);border-radius:14px;padding:12px 6px;cursor:pointer;font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:4px;transition:.15s}
+.pipe button .ic{font-size:24px}
+.pipe button .n{font-size:11px;color:var(--muted)}
+.pipe button.on{border-color:var(--accent);background:linear-gradient(180deg,#0f3b46,#0c2d3d);box-shadow:0 0 0 1px var(--accent) inset}
+.pipe button.done{border-color:#1d6b5f}
+.pipedet{background:#0d1730;border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;min-height:130px}
+.pipedet h3{font-size:18px;margin:0 0 4px;color:var(--accent)}
+.pipedet p{margin:0 0 8px;color:var(--text);font-size:14px}
+.pipedet .live{font-size:13px;color:var(--muted)}
+.pipedet .live b{color:var(--text)}
+.pipedet canvas.mini{max-width:90px}
+.steps{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}
+.steps li{background:#0d1730;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start;transition:.2s}
+.steps li .nb{width:26px;height:26px;border-radius:50%;background:#16223f;border:1px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:700}
+.steps li b{display:block;font-size:14px}
+.steps li span.d{font-size:13px;color:var(--muted)}
+.steps li.on{border-color:var(--accent);background:linear-gradient(180deg,#0f3b46,#0c2d3d)}
+.steps li.on .nb{background:var(--accent);color:#04121c;border-color:var(--accent)}
+.steps li.done .nb{background:#1d6b5f;border-color:#1d6b5f}
+.prog{height:7px;border-radius:5px;background:#0b1427;border:1px solid var(--line);overflow:hidden;margin-top:6px}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent2),var(--accent))}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{background:#0d1730;border:1px solid var(--line);color:var(--text);padding:8px 12px;border-radius:999px;cursor:pointer;font:inherit;font-size:13px}
+.chip.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+span.chip{cursor:default}
+.reglist{display:grid;gap:8px}
+.reg{display:grid;grid-template-columns:14px 1fr auto;gap:10px;align-items:center;background:#0d1730;border:1px solid var(--line);border-radius:12px;padding:9px 12px;cursor:pointer;font-size:14px}
+.reg i{width:12px;height:12px;border-radius:50%}
+.reg small{color:var(--muted);font-size:12px;display:block}
+.reg.on{border-color:var(--accent);background:linear-gradient(180deg,#0f3b46,#0c2d3d)}
+.reg b{font-variant-numeric:tabular-nums}
+.opts{display:grid;gap:8px;margin:10px 0}
+.opts button{text-align:start;background:#0d1730;border:1px solid var(--line);color:var(--text);border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit;font-size:14px}
+.opts button:hover:not(:disabled){border-color:var(--accent2)}
+.opts button.right{border-color:var(--ok);background:#0f2b22}
+.opts button.wrong{border-color:var(--bad);background:#2b1218}
+.fb{font-size:14px;padding:10px 12px;border-radius:12px;background:#0d1730;border:1px solid var(--line);margin-bottom:10px}
+.swatch{height:46px;border-radius:12px;border:1px solid var(--line);margin:10px 0 6px}
+footer{padding:10px 0 34px;color:var(--muted);font-size:13px;text-align:center}
+@media(max-width:860px){
+  .grid{grid-template-columns:1fr}
+  .viz{position:static}
+  .two{grid-template-columns:1fr}
+  .pipe{grid-template-columns:repeat(5,minmax(78px,1fr));overflow-x:auto}
+  .pipedet{grid-template-columns:1fr}
+}
+@media(max-width:480px){
+  .seg button{font-size:12px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><span class="logo">&#9673;</span> StepSense</div>
+    <button class="lang" id="lang">العربية</button>
+  </header>
+  <section class="hero">
+    <h1 data-en="Every step tells a story" data-ar="كل خطوة ليها حكاية"></h1>
+    <p data-en="Play with weight, movement and footwear, then explore how the sensor works, how a test is done and how to read the results." data-ar="جرّب الوزن والحركة والجزمة، وبعدها شوف الحساس بيشتغل إزاي، والفحص بيتعمل إزاي، وإزاي تقرأ النتايج."></p>
+  </section>
+  <nav class="tabs" id="tabs">
+    <button data-tab="explore" data-en="Explore" data-ar="استكشف"></button>
+    <button data-tab="how" data-en="How it works" data-ar="بيشتغل إزاي"></button>
+    <button data-tab="assess" data-en="Assessment" data-ar="خطوات الفحص"></button>
+    <button data-tab="regions" data-en="Foot regions" data-ar="مناطق القدم"></button>
+    <button data-tab="read" data-en="Read the results" data-ar="اقرأ النتايج"></button>
+    <button data-tab="clinical" data-en="Clinical uses" data-ar="الاستخدامات الطبية"></button>
+  </nav>
+
+  <!-- ============ EXPLORE ============ -->
+  <section class="panel" id="p-explore">
+   <div class="grid">
+    <section class="card viz">
+      <div class="canvaswrap" id="cw">
+        <canvas id="c"></canvas>
+        <span class="tag" data-en="Right foot · sole view" data-ar="القدم اليمنى · منظر من تحت"></span>
+        <div class="phase" id="phaseLbl"></div>
+        <div class="tip" id="tip"></div>
+      </div>
+      <div class="legend">
+        <div class="bar"></div>
+        <div class="lab"><span data-en="Low pressure" data-ar="ضغط قليل"></span><span data-en="High pressure (600+ kPa)" data-ar="ضغط عالي (600+ كيلو باسكال)"></span></div>
+      </div>
+    </section>
+    <section class="stack">
+      <div class="card">
+        <div class="ctl">
+          <label for="kg"><span data-en="Body weight" data-ar="وزن الجسم"></span><span class="val"><span id="kgv">70</span> kg</span></label>
+          <input type="range" id="kg" min="30" max="150" value="70">
+        </div>
+        <div class="ctl">
+          <div class="lbl"><span data-en="Movement" data-ar="الحركة"></span></div>
+          <div class="seg" id="segMotion">
+            <button data-v="standing"><span class="ic">&#129485;</span><span data-en="Standing" data-ar="وقوف"></span></button>
+            <button data-v="walking"><span class="ic">&#128694;</span><span data-en="Walking" data-ar="مشي"></span></button>
+            <button data-v="running"><span class="ic">&#127939;</span><span data-en="Running" data-ar="جري"></span></button>
+            <button data-v="jumping"><span class="ic">&#129336;</span><span data-en="Jumping" data-ar="نط"></span></button>
+          </div>
+        </div>
+        <div class="ctl">
+          <div class="lbl"><span data-en="Footwear" data-ar="نوع الحذاء"></span></div>
+          <div class="seg" id="segShoe">
+            <button data-v="barefoot"><span class="ic">&#129462;</span><span data-en="Barefoot" data-ar="حافي"></span></button>
+            <button data-v="sneakers"><span class="ic">&#128095;</span><span data-en="Sneakers" data-ar="كوتشي"></span></button>
+            <button data-v="flat"><span class="ic">&#129401;</span><span data-en="Flat shoes" data-ar="جزمة مسطحة"></span></button>
+            <button data-v="heels"><span class="ic">&#128096;</span><span data-en="High heels" data-ar="كعب عالي"></span></button>
+          </div>
+        </div>
+        <div class="ctl">
+          <div class="lbl"><span data-en="Foot type" data-ar="شكل القدم"></span></div>
+          <div class="seg" id="segFoot">
+            <button data-v="normal"><span data-en="Normal" data-ar="عادية"></span></button>
+            <button data-v="flat"><span data-en="Flat foot" data-ar="مسطحة"></span></button>
+            <button data-v="high"><span data-en="High arch" data-ar="قوس عالي"></span></button>
+          </div>
+        </div>
+        <div class="ctl">
+          <label for="ph"><span data-en="Step phase" data-ar="مرحلة الخطوة"></span><span class="val" id="phv"></span></label>
+          <div class="row">
+            <button class="btn" id="play"></button>
+            <input type="range" id="ph" min="0" max="100" value="0">
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="metrics">
+          <div class="m"><div class="k" data-en="Load on this foot" data-ar="الحمل على القدم"></div><div class="v"><span id="mTotal">0</span><span class="u">N</span></div></div>
+          <div class="m"><div class="k" data-en="Peak pressure" data-ar="أقصى ضغط"></div><div class="v"><span id="mPeak">0</span><span class="u">kPa</span></div></div>
+          <div class="m"><div class="k" data-en="Contact area" data-ar="مساحة التلامس"></div><div class="v"><span id="mArea">0</span><span class="u">cm²</span></div></div>
+          <div class="m"><div class="k" data-en="Average pressure" data-ar="متوسط الضغط"></div><div class="v"><span id="mAvg">0</span><span class="u">kPa</span></div></div>
+        </div>
+        <div class="graph"><div class="gt"><span data-en="Pressure vs. time (one step)" data-ar="الضغط مقابل الزمن (خطوة واحدة)"></span><span data-en="% of step" data-ar="% من الخطوة"></span></div><canvas id="g"></canvas></div>
+        <div class="bars">
+          <div class="b"><div class="t"><span data-en="Forefoot" data-ar="مقدمة القدم"></span><span id="pFore">0%</span></div><div class="track"><div class="fill" id="bFore"></div></div></div>
+          <div class="b"><div class="t"><span data-en="Midfoot" data-ar="منتصف القدم"></span><span id="pMid">0%</span></div><div class="track"><div class="fill" id="bMid"></div></div></div>
+          <div class="b"><div class="t"><span data-en="Rearfoot" data-ar="الكعب"></span><span id="pRear">0%</span></div><div class="track"><div class="fill" id="bRear"></div></div></div>
+        </div>
+      </div>
+    </section>
+   </div>
+  </section>
+
+  <!-- ============ HOW IT WORKS ============ -->
+  <section class="panel" id="p-how">
+    <div class="card">
+      <h2 data-en="From footstep to colour map" data-ar="من الخطوة لخريطة الألوان"></h2>
+      <p class="lead" data-en="The system turns the force of your foot into a colour map in five steps. Tap a step, or press Run." data-ar="النظام بيحوّل قوة القدم لخريطة ألوان في خمس خطوات. اضغط على أي خطوة أو دوس تشغيل."></p>
+      <div class="pipe" id="pipe"></div>
+      <div class="pipedet" id="pipeDet"></div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="pipeRun"></button></div>
+    </div>
+    <div class="card">
+      <h2 data-en="Inside the sensor" data-ar="جوه الحساس"></h2>
+      <p class="lead" data-en="A thin cracked metal film sits on a stainless-steel frame. Pressing bends the frame, the cracks open wider, and the electrical resistance rises. That change is what the system reads." data-ar="فيلم معدني رفيع فيه شروخ دقيقة متثبت على إطار ستانلس ستيل. لما تضغط، الإطار بينحني والشروخ بتتفتح أكتر فالمقاومة الكهربية بتزيد. والتغيير ده هو اللي النظام بيقرأه."></p>
+      <div class="two">
+        <div>
+          <canvas id="sensorCv" class="chart" style="height:210px"></canvas>
+          <div class="metrics" style="margin-top:12px">
+            <div class="m"><div class="k" data-en="Strain in the film" data-ar="الشد في الفيلم"></div><div class="v"><span id="sStrain">0</span><span class="u">%</span></div></div>
+            <div class="m"><div class="k" data-en="Resistance R / R₀" data-ar="المقاومة R / R₀"></div><div class="v">×<span id="sRes">1</span></div></div>
+          </div>
+        </div>
+        <div>
+          <div class="ctl"><label for="sP"><span data-en="Applied pressure" data-ar="الضغط المطبّق"></span><span class="val"><span id="sPv">100</span> kPa</span></label><input type="range" id="sP" min="0" max="200" value="100"></div>
+          <div class="ctl"><label for="sDm"><span data-en="Steel thickness (dm)" data-ar="سمك الستانلس (dm)"></span></label>
+            <select id="sDm"><option value="100">100 µm</option><option value="200">200 µm</option><option value="300" selected>300 µm</option></select></div>
+          <div class="ctl"><label for="sR"><span data-en="Frame radius of curvature (r)" data-ar="نصف قطر انحناء الإطار (r)"></span><span class="val"><span id="sRv">25</span> mm</span></label><input type="range" id="sR" min="15" max="40" value="25"></div>
+          <div class="graph" style="margin:0"><div class="gt"><span data-en="Resistance vs. pressure (log scale)" data-ar="المقاومة مقابل الضغط (مقياس لوغاريتمي)"></span><span>kPa</span></div><canvas id="sChart" class="chart"></canvas></div>
+        </div>
+      </div>
+      <div class="note" data-en="Simplified teaching model: strain ≈ dm / (2r) × (pressure / 100 kPa). Real sensor values differ." data-ar="نموذج مبسّط للتوضيح: الشد ≈ dm / (2r) × (الضغط / 100 كيلو باسكال). القيم الحقيقية للحساس بتختلف."></div>
+    </div>
+  </section>
+
+  <!-- ============ ASSESSMENT ============ -->
+  <section class="panel" id="p-assess">
+    <div class="two">
+      <div>
+        <div class="card">
+          <h2 data-en="How a test is done" data-ar="الفحص بيتعمل إزاي"></h2>
+          <p class="lead" data-en="Choose the type of assessment and the system, then press Start to walk through the protocol." data-ar="اختار نوع الفحص ونوع الجهاز، وبعدها دوس ابدأ عشان تشوف الخطوات."></p>
+          <div class="ctl"><div class="lbl"><span data-en="Assessment type" data-ar="نوع الفحص"></span></div>
+            <div class="seg" id="segAType"><button data-v="static" data-en="Static (standing)" data-ar="ثابت (وقوف)"></button><button data-v="dynamic" data-en="Dynamic (walking)" data-ar="ديناميكي (مشي)"></button></div></div>
+          <div class="ctl"><div class="lbl"><span data-en="System format" data-ar="نوع الجهاز"></span></div>
+            <div class="seg" id="segAFmt"><button data-v="platform" data-en="Pressure platform" data-ar="منصة ضغط"></button><button data-v="inshoe" data-en="In-shoe system" data-ar="نظام داخل الحذاء"></button></div></div>
+          <div class="note" id="fmtNote" style="margin:0 0 14px"></div>
+          <ul class="steps" id="astepList"></ul>
+          <div class="row"><button class="btn" id="aStart"></button><span id="aDone" style="color:var(--ok);font-weight:700"></span></div>
+        </div>
+        <div class="card">
+          <h2 data-en="Equipment" data-ar="الأجهزة المطلوبة"></h2>
+          <div class="chips" id="equip"></div>
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <h2 data-en="The three main gait phases" data-ar="مراحل المشي التلاتة الرئيسية"></h2>
+          <p class="lead" data-en="Pick a phase and see where the pressure goes (uses your weight and shoe from Explore)." data-ar="اختار مرحلة وشوف الضغط رايح فين (بيستخدم الوزن والجزمة اللي اخترتهم في استكشف)."></p>
+          <div class="chips" id="gaitChips"></div>
+          <div class="row" style="align-items:flex-start;gap:16px">
+            <div style="width:130px;flex:0 0 130px"><canvas id="gaitCv" class="mini" style="width:130px"></canvas></div>
+            <div id="gaitTxt" style="font-size:14px"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2 data-en="Measured parameters" data-ar="القياسات اللي بتطلع"></h2>
+          <p class="lead" id="metLead"></p>
+          <div class="metrics" id="metGrid" style="grid-template-columns:1fr 1fr"></div>
+          <div class="note" id="abn"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ REGIONS ============ -->
+  <section class="panel" id="p-regions">
+    <div class="grid">
+      <section class="card viz">
+        <div class="canvaswrap"><canvas id="regCv"></canvas><span class="tag" data-en="Right foot · sole view" data-ar="القدم اليمنى · منظر من تحت"></span></div>
+      </section>
+      <section class="stack">
+        <div class="card">
+          <h2 data-en="Six regions of the foot" data-ar="ست مناطق في القدم"></h2>
+          <p class="lead" data-en="The device divides the sole into regions and reports the pressure of each one. Tap a region." data-ar="الجهاز بيقسم باطن القدم لمناطق وبيدّي ضغط كل منطقة. اضغط على أي منطقة."></p>
+          <div class="seg" id="segRegMode" style="margin-bottom:10px"><button data-v="normal" data-en="Normal foot" data-ar="قدم عادية"></button><button data-v="flat" data-en="Flat foot" data-ar="قدم مسطحة"></button></div>
+          <div class="seg" id="segRegMove" style="margin-bottom:14px"><button data-v="standing" data-en="Standing" data-ar="وقوف"></button><button data-v="walking" data-en="Walking" data-ar="مشي"></button></div>
+          <div class="reglist" id="regList"></div>
+          <div class="note" id="regNote"></div>
+        </div>
+        <div class="card">
+          <h3 data-en="Plantar pressure" data-ar="ضغط باطن القدم"></h3>
+          <p class="lead" data-en="The force applied to a specific area of the sole, measured in kilopascals (kPa). It shows how much pressure each part of the foot experiences and helps find areas under excessive pressure." data-ar="هو القوة المطبّقة على مساحة معينة من باطن القدم، وبيتقاس بالكيلو باسكال (kPa). بيوضح كل جزء في القدم بيتحمل ضغط قد إيه، وبيساعد نعرف المناطق اللي عليها ضغط زيادة."></p>
+          <h3 data-en="Pressure distribution" data-ar="توزيع الضغط"></h3>
+          <p class="lead" style="margin:0" data-en="How the pressure is spread across the regions. For example, a person with flat feet may show more pressure through the midfoot. Try the Flat foot button above." data-ar="إزاي الضغط متوزع على مناطق القدم. مثلاً الشخص اللي عنده قدم مسطحة ممكن يظهر عنده ضغط أكبر في منتصف القدم. جرّب زرار قدم مسطحة فوق."></p>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============ READ ============ -->
+  <section class="panel" id="p-read">
+    <div class="two">
+      <div>
+        <div class="card">
+          <h2 data-en="What do the colours mean?" data-ar="الألوان معناها إيه؟"></h2>
+          <p class="lead" data-en="Slide the value and see how a colour map reports it." data-ar="حرّك القيمة وشوف الخريطة بتعرضها بأي لون."></p>
+          <input type="range" id="cdV" min="0" max="600" value="120">
+          <div class="swatch" id="cdSw"></div>
+          <div class="stat"><em id="cdVal">120 kPa</em> — <span id="cdTxt"></span></div>
+        </div>
+        <div class="card">
+          <h2 data-en="Centre of pressure (COP) path" data-ar="مسار مركز الضغط (COP)"></h2>
+          <p class="lead" data-en="During one step the COP travels from the heel toward the forefoot and toes. The line shows the whole path." data-ar="خلال الخطوة الواحدة مركز الضغط بيمشي من الكعب ناحية مقدمة القدم والأصابع. الخط بيوري المسار كله."></p>
+          <div class="row" style="align-items:flex-start;gap:16px">
+            <div style="width:130px;flex:0 0 130px"><canvas id="copCv" class="mini" style="width:130px"></canvas></div>
+            <div id="copTxt" style="font-size:14px"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2 data-en="Normal vs. abnormal" data-ar="طبيعي مقابل غير طبيعي"></h2>
+          <p class="lead" style="margin:0 0 10px" data-en="Normal: a fairly balanced pattern, with pressure moving from the heel toward the forefoot during walking." data-ar="الطبيعي: نمط متوازن نسبياً، والضغط بينتقل من الكعب لمقدمة القدم أثناء المشي."></p>
+          <p class="lead" style="margin:0" data-en="Abnormal: uneven loading, excessive pressure in specific areas, or altered weight transfer. These can be linked to foot deformities, muscle weakness or gait abnormalities." data-ar="غير الطبيعي: تحميل غير متساوي، أو ضغط زيادة في أماكن معينة، أو انتقال الوزن بشكل مختلف. وده ممكن يكون مرتبط بتشوهات القدم أو ضعف العضلات أو مشية غير طبيعية."></p>
+        </div>
+      </div>
+      <div>
+        <div class="card" id="quizCard">
+          <h2 data-en="Test yourself: read the map" data-ar="اختبر نفسك: اقرأ الخريطة"></h2>
+          <p class="lead" id="qCount"></p>
+          <div class="row" style="align-items:flex-start;gap:16px;flex-wrap:wrap">
+            <div style="width:150px;flex:0 0 150px"><canvas id="quizCv" class="mini" style="width:150px;max-width:150px"></canvas></div>
+            <div style="flex:1;min-width:200px">
+              <div style="font-weight:600;margin-bottom:6px" data-en="Standing, barefoot. Which pattern is this?" data-ar="وقوف وحافي. النمط ده إيه؟"></div>
+              <div class="opts" id="qOpts"></div>
+              <div class="fb" id="qFb" style="display:none"></div>
+              <button class="btn" id="qNext" style="display:none"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CLINICAL ============ -->
+  <section class="panel" id="p-clinical">
+    <div class="card">
+      <h2 data-en="1 · Diabetic foot & orthotic evaluation" data-ar="١ · القدم السكرية وتقييم الدعامات الطبية"></h2>
+      <p class="lead" data-en="High-pressure spots can damage the skin and lead to ulcers. Set a safe limit and see which areas cross it, then check whether a custom insole brings them down. (Walking, toe-off phase.)" data-ar="مناطق الضغط العالي ممكن تأذي الجلد وتسبب قرح. حدد حد آمن وشوف المناطق اللي بتعدّيه، وبعدين شوف هل النعل الطبي المخصص بيقلل الضغط. (مشي، مرحلة الدفع.)"></p>
+      <div class="ctl" style="max-width:520px"><label for="thr"><span data-en="Safe pressure limit" data-ar="حد الضغط الآمن"></span><span class="val"><span id="thrV">250</span> kPa</span></label><input type="range" id="thr" min="60" max="500" value="250"></div>
+      <div class="minis c2" style="max-width:420px;margin:0 auto">
+        <div class="mini-box"><b data-en="Without insole" data-ar="من غير نعل"></b><canvas id="d1a" class="mini"></canvas><div class="stat" id="d1as"></div></div>
+        <div class="mini-box"><b data-en="With custom insole" data-ar="مع نعل مخصص"></b><canvas id="d1b" class="mini"></canvas><div class="stat" id="d1bs"></div></div>
+      </div>
+      <div class="note" id="d1n"></div>
+    </div>
+    <div class="card">
+      <h2 data-en="2 · Gait symmetry & rehabilitation progress" data-ar="٢ · تماثل المشية ومتابعة التأهيل"></h2>
+      <p class="lead" data-en="After an injury the patient puts less weight on the affected (left) foot. Move through the weeks of therapy and watch the load balance out." data-ar="بعد الإصابة المريض بيحط وزن أقل على القدم المصابة (الشمال). حرّك أسابيع العلاج وشوف الحمل بيتوازن."></p>
+      <div class="ctl" style="max-width:520px"><label for="wk"><span data-en="Weeks of therapy" data-ar="أسابيع العلاج"></span><span class="val"><span id="wkV">0</span></span></label><input type="range" id="wk" min="0" max="12" value="0"></div>
+      <div class="two">
+        <div class="minis c2" style="max-width:380px;margin:0 auto">
+          <div class="mini-box"><b data-en="Left (affected)" data-ar="الشمال (المصابة)"></b><canvas id="d2l" class="mini"></canvas><div class="stat" id="d2ls"></div></div>
+          <div class="mini-box"><b data-en="Right" data-ar="اليمين"></b><canvas id="d2r" class="mini"></canvas><div class="stat" id="d2rs"></div></div>
+        </div>
+        <div>
+          <div class="metrics"><div class="m"><div class="k" data-en="Load on affected foot" data-ar="الحمل على القدم المصابة"></div><div class="v"><span id="d2a">35</span><span class="u">%</span></div></div>
+          <div class="m"><div class="k" data-en="Symmetry (affected ÷ healthy)" data-ar="التماثل (المصابة ÷ السليمة)"></div><div class="v"><span id="d2s">54</span><span class="u">%</span></div></div></div>
+          <canvas id="d2c" class="chart"></canvas>
+          <div class="note" data-en="Simulated example. 100% symmetry means equal load on both feet." data-ar="مثال محاكاة. تماثل 100% معناه حمل متساوي على القدمين."></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2 data-en="3 · Foot deformities" data-ar="٣ · تشوهات القدم"></h2>
+      <p class="lead" data-en="Flatfoot (pes planus) and high arches (pes cavus) change how the sole touches the ground. Pressure analysis shows their effect and helps choose a suitable orthotic. (Standing, barefoot.)" data-ar="القدم المسطحة (pes planus) والقوس العالي (pes cavus) بيغيروا طريقة ملامسة باطن القدم للأرض. تحليل الضغط بيوضح تأثيرهم وبيساعد في اختيار الدعامة المناسبة. (وقوف، حافي.)"></p>
+      <div class="minis c3" style="max-width:560px;margin:0 auto">
+        <div class="mini-box"><b data-en="Normal arch" data-ar="قوس عادي"></b><canvas id="d3a" class="mini"></canvas><div class="stat" id="d3as"></div></div>
+        <div class="mini-box"><b data-en="Flatfoot" data-ar="قدم مسطحة"></b><canvas id="d3b" class="mini"></canvas><div class="stat" id="d3bs"></div></div>
+        <div class="mini-box"><b data-en="High arch" data-ar="قوس عالي"></b><canvas id="d3c" class="mini"></canvas><div class="stat" id="d3cs"></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2 data-en="4 · Balance & postural stability" data-ar="٤ · الاتزان وثبات الوقفة"></h2>
+      <p class="lead" data-en="Even when standing still, the centre of pressure keeps drifting. A larger sway can point to balance problems. Switch to eyes closed and compare." data-ar="حتى وإنت واقف ثابت، مركز الضغط بيتحرك باستمرار. التمايل الأكبر ممكن يدل على مشكلة في الاتزان. جرّب تقفل عينيك وقارن."></p>
+      <div class="two">
+        <div style="display:grid;justify-items:center"><canvas id="d4" class="mini" style="max-width:190px"></canvas></div>
+        <div>
+          <div class="seg" id="segSway" style="margin-bottom:12px"><button data-v="open" data-en="Eyes open" data-ar="العينين مفتوحة"></button><button data-v="closed" data-en="Eyes closed" data-ar="العينين مقفولة"></button></div>
+          <div class="metrics"><div class="m"><div class="k" data-en="Sway area" data-ar="مساحة التمايل"></div><div class="v"><span id="d4a">0</span><span class="u">cm²</span></div></div>
+          <div class="m"><div class="k" data-en="Path length" data-ar="طول المسار"></div><div class="v"><span id="d4p">0</span><span class="u">cm</span></div></div></div>
+          <div class="note" data-en="Simulated sway under one foot, for illustration only." data-ar="تمايل محاكى تحت قدم واحدة، للتوضيح فقط."></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer><span data-en="Educational demo with simulated values. Not a medical tool and not for diagnosis." data-ar="نموذج توضيحي بقيم محاكاة، مش أداة طبية ومش للتشخيص."></span></footer>
+</div>
+
+<script>
+/* ===================== helpers & language ===================== */
+let lang="en";
+const $=id=>document.getElementById(id);
+const tr=o=>o[lang]!=null?o[lang]:o.en;
+const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;};
+const REDUCED=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
+const ZN={
+ en:{heelM:"Medial heel",heelL:"Lateral heel",midL:"Outer midfoot",midM:"Arch (inner midfoot)",m1:"1st metatarsal head",m2:"2nd metatarsal head",m3:"3rd metatarsal head",m4:"4th metatarsal head",m5:"5th metatarsal head",hal:"Big toe",t2:"2nd toe",t3:"3rd toe",t4:"4th toe",t5:"Little toe"},
+ ar:{heelM:"الكعب (الداخلي)",heelL:"الكعب (الخارجي)",midL:"منتصف القدم (الخارجي)",midM:"القوس (منتصف القدم الداخلي)",m1:"مشط القدم الأول",m2:"مشط القدم الثاني",m3:"مشط القدم الثالث",m4:"مشط القدم الرابع",m5:"مشط القدم الخامس",hal:"الإصبع الكبير",t2:"الإصبع الثاني",t3:"الإصبع الثالث",t4:"الإصبع الرابع",t5:"الإصبع الصغير"}
+};
+const PH={
+ en:{"Standing":"Standing still","Heel strike":"Heel strike","Loading":"Loading response","Mid-stance":"Mid-stance","Push-off":"Push-off","Toe-off":"Toe-off","Landing":"Landing","Absorbing":"Absorbing impact","Take-off":"Take-off"},
+ ar:{"Standing":"وقوف ثابت","Heel strike":"ملامسة الكعب","Loading":"تحميل الوزن","Mid-stance":"منتصف الخطوة","Push-off":"الدفع للأمام","Toe-off":"رفع الأصابع","Landing":"الهبوط","Absorbing":"امتصاص الصدمة","Take-off":"الارتفاع"}
+};
+
+/* ===================== pressure model ===================== */
+const ZONES=[
+ {id:"heelM",g:0,s:.52,x:126,y:558,r:42},
+ {id:"heelL",g:0,s:.48,x:174,y:558,r:42},
+ {id:"midL",g:1,x:212,y:425,r:40},
+ {id:"midM",g:1,x:112,y:430,r:34},
+ {id:"m1",g:2,s:.20,x:94,y:218,r:34},
+ {id:"m2",g:2,s:.26,x:140,y:207,r:28},
+ {id:"m3",g:2,s:.22,x:180,y:210,r:26},
+ {id:"m4",g:2,s:.17,x:213,y:218,r:24},
+ {id:"m5",g:2,s:.15,x:238,y:232,r:22},
+ {id:"hal",g:3,s:.55,x:92,y:150,r:30},
+ {id:"t2",g:3,s:.17,x:142,y:132,r:17},
+ {id:"t3",g:3,s:.12,x:180,y:146,r:15},
+ {id:"t4",g:3,s:.09,x:213,y:164,r:14},
+ {id:"t5",g:3,s:.07,x:240,y:188,r:12}
+];
+const MID_SHARE={normal:[.9,.1],flat:[.62,.38],high:[.95,.05]};
+function share(z,ft){
+  if(z.id==="midL")return MID_SHARE[ft][0];
+  if(z.id==="midM")return MID_SHARE[ft][1];
+  return z.s;
+}
+const MOTION={
+ standing:{dur:0,stance:30,kf:[{n:"Standing",f:.5,g:[.58,.12,.27,.03]}]},
+ walking:{dur:2000,stance:.65,kf:[
+   {n:"Heel strike",f:.9,g:[.85,.15,0,0]},
+   {n:"Loading",f:1.05,g:[.6,.3,.1,0]},
+   {n:"Mid-stance",f:.85,g:[.3,.3,.4,0]},
+   {n:"Push-off",f:1.15,g:[.02,.05,.6,.33]},
+   {n:"Toe-off",f:.3,g:[0,0,.25,.75]}]},
+ running:{dur:1100,stance:.25,kf:[
+   {n:"Landing",f:1.8,g:[.2,.15,.55,.1]},
+   {n:"Mid-stance",f:2.6,g:[.05,.1,.65,.2]},
+   {n:"Push-off",f:1.4,g:[0,0,.45,.55]}]},
+ jumping:{dur:1500,stance:.3,kf:[
+   {n:"Landing",f:3.2,g:[.25,.1,.55,.1]},
+   {n:"Absorbing",f:2.4,g:[.3,.15,.5,.05]},
+   {n:"Take-off",f:1.5,g:[0,.05,.5,.45]}]}
+};
+const SHOE={
+ barefoot:{m:[1,1,1,1],spread:1,damp:1},
+ sneakers:{m:[.9,1.1,1,1],spread:1.12,damp:.72},
+ flat:{m:[1,1,1,1],spread:1.04,damp:.9},
+ heels:{m:[.35,.55,1.7,1.9],spread:.95,damp:1.12},
+ insole:{m:[1,1.7,.7,.8],spread:1.3,damp:.65}
+};
+const FOOT={normal:[1,1,1,1],flat:[.9,1.9,1,1],high:[1.2,.3,1.2,1]};
+const CM=0.051, SCALE_KPA=600;
+
+const S={kg:70,motion:"walking",shoe:"sneakers",foot:"normal",phase:0,playing:!REDUCED};
+
+function compute(phase,cfg){
+  cfg=cfg||S;if(phase==null)phase=cfg.phase||0;
+  const M=MOTION[cfg.motion],n=M.kf.length;
+  const pos=n>1?Math.min(1,Math.max(0,phase))*(n-1):0;
+  const i=Math.min(n-1,Math.floor(pos)),j=Math.min(n-1,i+1),f=pos-i;
+  const a=M.kf[i],b=M.kf[j];
+  const force=a.f+(b.f-a.f)*f;
+  let g=a.g.map((v,k)=>v+(b.g[k]-v)*f);
+  const sh=SHOE[cfg.shoe],ft=FOOT[cfg.foot];
+  g=g.map((v,k)=>v*sh.m[k]*ft[k]);
+  const sum=g.reduce((p,c)=>p+c,0)||1;
+  g=g.map(v=>v/sum);
+  const total=cfg.kg*9.81*force*(cfg.fs||1);
+  const label=M.kf[Math.min(n-1,Math.max(0,Math.round(pos)))].n;
+  let peak=0,area=0,cx=0,cy=0,fs=0;
+  const zs=ZONES.map(z=>{
+    const w=g[z.g]*share(z,cfg.foot);
+    const F=total*w;
+    const rr=z.r*sh.spread;
+    const A=Math.PI*Math.pow(rr*CM,2)*.5;
+    const P=F/A*10*sh.damp;
+    if(w>.012)area+=A*2;
+    if(P>peak)peak=P;
+    cx+=z.x*F;cy+=z.y*F;fs+=F;
+    return {z,F,P,rr,w};
+  });
+  return {zs,total,peak,area,avg:area>0?total/area*10:0,g,label,cop:fs>0?{x:cx/fs,y:cy/fs}:null,force};
+}
+function summary(cfg){
+  const M=MOTION[cfg.motion],N=60;let best=null;const sums=ZONES.map(()=>0);
+  for(let i=0;i<=N;i++){
+    const st=compute(M.kf.length>1?i/N:0,cfg);
+    if(!best||st.peak>best.peak)best=st;
+    st.zs.forEach((e,k)=>sums[k]+=e.P);
+  }
+  const pti=Math.max(...sums)/(N+1)*M.stance;
+  return {ppp:best.peak,mean:best.avg,area:best.area,pti,cop:best.cop,force:best.force,total:best.total};
+}
+const regionDefs=[
+ {id:"mh",zones:["heelM"],c:[56,189,248],en:"Medial heel",ar:"الكعب الداخلي"},
+ {id:"lh",zones:["heelL"],c:[129,140,248],en:"Lateral heel",ar:"الكعب الخارجي"},
+ {id:"mid",zones:["midL","midM"],c:[34,197,94],en:"Midfoot",ar:"منتصف القدم"},
+ {id:"mf",zones:["m1","m2"],c:[250,204,21],en:"Medial forefoot",ar:"مقدمة القدم الداخلية"},
+ {id:"lf",zones:["m3","m4","m5"],c:[251,146,60],en:"Lateral forefoot",ar:"مقدمة القدم الخارجية"},
+ {id:"toes",zones:["hal","t2","t3","t4","t5"],c:[244,114,182],en:"Toes",ar:"الأصابع"}
+];
+
+/* ===================== drawing ===================== */
+const RAMP=[[0,[27,44,193]],[.2,[29,155,240]],[.4,[34,197,94]],[.6,[250,204,21]],[.8,[251,146,60]],[1,[239,68,68]]];
+function ramp(v){v=Math.max(0,Math.min(1,v));for(let i=1;i<RAMP.length;i++){if(v<=RAMP[i][0]){const t0=RAMP[i-1][0],c0=RAMP[i-1][1],t1=RAMP[i][0],c1=RAMP[i][1];const f=(v-t0)/(t1-t0);return c0.map((x,k)=>Math.round(x+(c1[k]-x)*f));}}return RAMP[RAMP.length-1][1];}
+const norm=P=>Math.pow(Math.min(1,P/SCALE_KPA),.62);
+
+const body=new Path2D("M150 610 C215 612 236 565 230 505 C226 450 242 410 247 355 C252 300 266 262 264 225 C262 190 245 168 215 166 L110 166 C80 172 62 205 66 240 C70 290 100 340 100 405 C100 465 82 520 90 565 C96 598 120 610 150 610 Z");
+const toePaths=[[92,150,33,44],[142,136,20,32],[180,148,18,28],[213,165,16,25],[240,188,14,22]].map(a=>{const p=new Path2D();p.ellipse(a[0],a[1],a[2],a[3],0,0,Math.PI*2);return p;});
+const shapes=[body].concat(toePaths);
+const dots=[];
+(function(){const c=document.createElement("canvas").getContext("2d");
+  for(let y=100;y<=615;y+=11)for(let x=55;x<=275;x+=11){if(shapes.some(p=>c.isPointInPath(p,x,y)))dots.push([x,y]);}})();
+
+class MapView{
+  constructor(cv,opt){opt=opt||{};this.cv=cv;this.ctx=cv.getContext("2d");this.off=document.createElement("canvas");this.octx=this.off.getContext("2d");
+    this.mask=document.createElement("canvas");this.mctx=this.mask.getContext("2d");this.mirror=!!opt.mirror;this.W=0;this.H=0;}
+  tf(){const sx=this.W/300,sy=this.H/640;return this.mirror?[-sx,0,0,sy,this.W,0]:[sx,0,0,sy,0,0];}
+  fit(){
+    const r=this.cv.getBoundingClientRect();if(r.width<2||r.height<2)return false;
+    const d=Math.min(2.5,window.devicePixelRatio||1),W=Math.round(r.width*d),H=Math.round(r.height*d);
+    if(W!==this.W||H!==this.H){this.W=W;this.H=H;this.cv.width=this.off.width=this.mask.width=W;this.cv.height=this.off.height=this.mask.height=H;
+      this.mctx.setTransform.apply(this.mctx,this.tf());this.mctx.fillStyle="#000";shapes.forEach(p=>this.mctx.fill(p));}
+    return true;
+  }
+  render(st,o){
+    o=o||{};
+    if(!this.fit())return;
+    const ctx=this.ctx,octx=this.octx,W=this.W,H=this.H,T=this.tf();
+    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);
+    ctx.setTransform.apply(ctx,T);ctx.lineJoin="round";ctx.strokeStyle="rgba(120,200,255,.55)";ctx.lineWidth=5;
+    shapes.forEach(p=>ctx.stroke(p));ctx.fillStyle="#15213c";shapes.forEach(p=>ctx.fill(p));
+    if(st&&!o.noHeat){
+      octx.setTransform(1,0,0,1,0,0);octx.clearRect(0,0,W,H);octx.globalCompositeOperation="source-over";octx.setTransform.apply(octx,T);
+      if(o.zoneFill){
+        st.zs.forEach(e=>{const c=o.zoneFill(e);if(!c)return;
+          const R=e.z.r*1.08,g=octx.createRadialGradient(e.z.x,e.z.y,0,e.z.x,e.z.y,R);
+          g.addColorStop(0,`rgba(${c[0]},${c[1]},${c[2]},${c[3]})`);g.addColorStop(.72,`rgba(${c[0]},${c[1]},${c[2]},${c[3]*.85})`);g.addColorStop(1,`rgba(${c[0]},${c[1]},${c[2]},0)`);
+          octx.fillStyle=g;octx.beginPath();octx.arc(e.z.x,e.z.y,R,0,Math.PI*2);octx.fill();});
+      }else{
+        st.zs.slice().sort((a,b)=>a.P-b.P).forEach(e=>{
+          const tt=norm(e.P);if(tt<.015)return;
+          const R=e.rr*1.3,g=octx.createRadialGradient(e.z.x,e.z.y,0,e.z.x,e.z.y,R);
+          for(let k=0;k<=6;k++){const f=k/6,v=tt*Math.pow(1-f,1.25),c=ramp(v);g.addColorStop(f,`rgba(${c[0]},${c[1]},${c[2]},${Math.min(1,v*4)*.96})`);}
+          octx.fillStyle=g;octx.beginPath();octx.arc(e.z.x,e.z.y,R,0,Math.PI*2);octx.fill();});
+      }
+      octx.globalCompositeOperation="destination-in";octx.setTransform(1,0,0,1,0,0);octx.drawImage(this.mask,0,0);octx.globalCompositeOperation="source-over";
+      ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(this.off,0,0);ctx.setTransform.apply(ctx,T);
+    }
+    if(o.dots){ctx.fillStyle="rgba(255,255,255,.16)";dots.forEach(d=>{ctx.beginPath();ctx.arc(d[0],d[1],1.1,0,Math.PI*2);ctx.fill();});}
+    if(st&&o.threshold!=null){
+      ctx.setLineDash([7,5]);ctx.lineWidth=3;ctx.strokeStyle="#fff";
+      st.zs.forEach(e=>{if(e.P>o.threshold){ctx.beginPath();ctx.arc(e.z.x,e.z.y,e.rr*1.05,0,Math.PI*2);ctx.stroke();}});
+      ctx.setLineDash([]);
+    }
+    if(o.copPath&&o.copPath.length>1){
+      ctx.lineCap="round";ctx.lineWidth=4;
+      for(let i=1;i<o.copPath.length;i++){const f=i/o.copPath.length;ctx.strokeStyle=`rgb(${Math.round(56+188*f)},${Math.round(189-75*f)},${Math.round(248-66*f)})`;
+        ctx.beginPath();ctx.moveTo(o.copPath[i-1].x,o.copPath[i-1].y);ctx.lineTo(o.copPath[i].x,o.copPath[i].y);ctx.stroke();}
+    }
+    if(o.trail&&o.trail.length>1){
+      ctx.lineCap="round";
+      for(let i=1;i<o.trail.length;i++){ctx.strokeStyle=`rgba(255,255,255,${i/o.trail.length*.8})`;ctx.lineWidth=2.5;
+        ctx.beginPath();ctx.moveTo(o.trail[i-1].x,o.trail[i-1].y);ctx.lineTo(o.trail[i].x,o.trail[i].y);ctx.stroke();}
+    }
+    if(o.cop){
+      const R=o.copR||7;
+      ctx.fillStyle="#fff";ctx.strokeStyle="rgba(4,12,28,.9)";ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.arc(o.cop.x,o.cop.y,R,0,Math.PI*2);ctx.stroke();ctx.fill();
+      ctx.fillStyle="#0a1228";ctx.beginPath();ctx.arc(o.cop.x,o.cop.y,R*.37,0,Math.PI*2);ctx.fill();
+    }
+  }
+}
+function fitCanvas(cv){
+  const r=cv.getBoundingClientRect();if(r.width<2||r.height<2)return null;
+  const d=Math.min(2.5,window.devicePixelRatio||1),w=Math.round(r.width*d),h=Math.round(r.height*d);
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+  const ctx=cv.getContext("2d");ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,r.width,r.height);
+  return {ctx:ctx,w:r.width,h:r.height,d:d};
+}
+function lineChart(cv,pts,o){
+  const f=fitCanvas(cv);if(!f)return;const ctx=f.ctx,w=f.w,h=f.h;
+  const L=40,R=10,T=10,B=20,pw=w-L-R,ph=h-T-B,ymax=o.ymax,xmax=o.xmax,log=o.log;
+  ctx.font="10px sans-serif";ctx.fillStyle="#93a3c7";ctx.strokeStyle="rgba(147,163,199,.18)";ctx.lineWidth=1;
+  const Y=v=>log?T+ph*(1-Math.log10(Math.max(1,v))/Math.log10(ymax)):T+ph*(1-v/ymax),X=v=>L+pw*v/xmax;
+  ctx.textAlign="right";
+  o.yTicks.forEach(v=>{const y=Y(v);ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(w-R,y);ctx.stroke();ctx.fillText(String(v),L-5,y+3);});
+  ctx.textAlign="center";o.xTicks.forEach(v=>ctx.fillText(String(v),X(v),h-5));
+  const gr=ctx.createLinearGradient(0,T,0,T+ph);gr.addColorStop(0,"rgba(45,212,191,.32)");gr.addColorStop(1,"rgba(45,212,191,0)");
+  ctx.beginPath();ctx.moveTo(X(pts[0][0]),Y(log?1:0));pts.forEach(p=>ctx.lineTo(X(p[0]),Y(p[1])));ctx.lineTo(X(pts[pts.length-1][0]),Y(log?1:0));ctx.closePath();ctx.fillStyle=gr;ctx.fill();
+  ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(X(p[0]),Y(p[1])):ctx.moveTo(X(p[0]),Y(p[1])));ctx.strokeStyle="#2dd4bf";ctx.lineWidth=2;ctx.lineJoin="round";ctx.stroke();
+  if(o.marker){const mx=X(o.marker[0]),my=Y(o.marker[1]);ctx.strokeStyle="rgba(255,255,255,.35)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(mx,T);ctx.lineTo(mx,T+ph);ctx.stroke();
+    ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(mx,my,4,0,Math.PI*2);ctx.fill();}
+}
+
+/* ===================== tabs ===================== */
+const TABS=["explore","how","assess","regions","read","clinical"];
+let activeTab="explore";
+function showTab(t){
+  if(TABS.indexOf(t)<0)t="explore";activeTab=t;
+  TABS.forEach(k=>$("p-"+k).classList.toggle("on",k===t));
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
+  try{history.replaceState(null,"","#"+t);}catch(e){}
+  if(t==="how"){pipeRender();drawSensor();}
+  if(t==="assess")assessRender();
+  if(t==="regions")regRender();
+  if(t==="read"){quizRender();cdUpdate();}
+  if(t==="clinical")swayReset();
+  window.scrollTo(0,0);
+}
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b)showTab(b.dataset.tab);});
+function setSeg(id,val){document.querySelectorAll("#"+id+" button").forEach(b=>b.classList.toggle("on",b.dataset.v===val));}
+function bindSeg(id,cb){$(id).addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;cb(b.dataset.v);setSeg(id,b.dataset.v);});}
+
+/* ===================== EXPLORE ===================== */
+const mainView=new MapView($("c"));
+let trail=[],lastState=null,curve=null,curveKey="";
+function getCurve(){
+  const k=[S.motion,S.shoe,S.foot,S.kg].join("|");
+  if(k!==curveKey){curveKey=k;curve=[];for(let i=0;i<=80;i++)curve.push(compute(i/80,S).peak);}
+  return curve;
+}
+function drawGraph(){
+  const c=getCurve(),ymax=Math.max(120,Math.max.apply(null,c)*1.15),pi=S.phase*(c.length-1),i0=Math.floor(pi),i1=Math.min(c.length-1,i0+1),pv=c[i0]+(c[i1]-c[i0])*(pi-i0);
+  lineChart($("g"),c.map((v,i)=>[i,v]),{ymax:ymax,xmax:c.length-1,yTicks:[0,ymax/3,2*ymax/3,ymax].map(Math.round),xTicks:[],marker:[pi,pv]});
+  const r=$("g").getBoundingClientRect();if(r.width<2)return;
+  const ctx=$("g").getContext("2d"),L=40,R=10,pw=r.width-L-R;ctx.fillStyle="#93a3c7";ctx.font="10px sans-serif";ctx.textAlign="center";
+  [0,50,100].forEach(v=>ctx.fillText(String(v),L+pw*v/100,r.height-5));
+}
+function updateReadouts(st){
+  $("mTotal").textContent=Math.round(st.total);$("mPeak").textContent=Math.round(st.peak);$("mArea").textContent=Math.round(st.area);$("mAvg").textContent=Math.round(st.avg);
+  const set=(l,b,v)=>{$(l).textContent=Math.round(v)+"%";$(b).style.width=Math.round(v)+"%";};
+  set("pFore","bFore",(st.g[2]+st.g[3])*100);set("pMid","bMid",st.g[1]*100);set("pRear","bRear",st.g[0]*100);
+  const lbl=PH[lang][st.label]||st.label;$("phaseLbl").textContent=lbl;$("phv").textContent=lbl;
+}
+function syncPlay(){
+  const stand=S.motion==="standing";
+  $("play").disabled=stand;$("ph").disabled=stand;
+  $("play").textContent=(S.playing&&!stand)?tr({en:"Pause",ar:"إيقاف"}):tr({en:"Play",ar:"تشغيل"});
+}
+bindSeg("segMotion",v=>{S.motion=v;S.phase=0;$("ph").value=0;S.playing=v==="standing"?false:!REDUCED;trail=[];syncPlay();});
+bindSeg("segShoe",v=>{S.shoe=v;trail=[];});
+bindSeg("segFoot",v=>{S.foot=v;trail=[];});
+$("kg").addEventListener("input",e=>{S.kg=+e.target.value;$("kgv").textContent=S.kg;});
+$("ph").addEventListener("input",e=>{S.playing=false;S.phase=e.target.value/100;syncPlay();trail=[];});
+$("play").addEventListener("click",()=>{S.playing=!S.playing;syncPlay();});
+const tip=$("tip");
+function showTip(ev){
+  const r=$("c").getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*300,y=(ev.clientY-r.top)/r.height*640;
+  let best=null,bd=1e9;if(lastState)lastState.zs.forEach(o=>{const d=Math.hypot(o.z.x-x,o.z.y-y);if(d<o.rr*.9&&d<bd){bd=d;best=o;}});
+  if(!best){tip.style.display="none";return;}
+  tip.textContent=ZN[lang][best.z.id]+" · "+Math.round(best.P)+" kPa";tip.style.display="block";
+  const cw=$("cw").getBoundingClientRect();
+  tip.style.left=Math.min(cw.width-tip.offsetWidth-4,Math.max(4,ev.clientX-cw.left+12))+"px";tip.style.top=Math.max(4,ev.clientY-cw.top-34)+"px";
+}
+$("c").addEventListener("pointermove",showTip);$("c").addEventListener("pointerdown",showTip);$("c").addEventListener("pointerleave",()=>{tip.style.display="none";});
+function tickExplore(dt){
+  const M=MOTION[S.motion];
+  if(S.playing&&M.dur>0){S.phase=(S.phase+dt/M.dur)%1;$("ph").value=Math.round(S.phase*100);}
+  const st=compute(S.phase,S);lastState=st;
+  if(st.cop&&st.total>0){if(S.playing){trail.push(st.cop);if(trail.length>45)trail.shift();}else trail=[st.cop];}
+  mainView.render(st,{dots:true,trail:trail,cop:st.total>0?st.cop:null});
+  updateReadouts(st);drawGraph();
+}
+
+/* ===================== HOW IT WORKS ===================== */
+const PIPE=[
+ {ic:"🦶",t:{en:"Pressure application",ar:"تطبيق الضغط"},d:{en:"Standing or walking applies force onto the sensors.",ar:"الوقوف أو المشي بيطبّق قوة على الحساسات."}},
+ {ic:"📡",t:{en:"Sensor response",ar:"استجابة الحساسات"},d:{en:"Sensors detect force magnitude across different foot regions.",ar:"الحساسات بتحس بمقدار القوة في مناطق القدم المختلفة."}},
+ {ic:"💻",t:{en:"Data processing",ar:"معالجة البيانات"},d:{en:"Signals are transmitted to computer software for analysis.",ar:"الإشارات بتتبعت لبرنامج على الكمبيوتر عشان تتحلل."}},
+ {ic:"🗺️",t:{en:"Pressure mapping",ar:"رسم خريطة الضغط"},d:{en:"Software generates a colour-coded plantar pressure map.",ar:"البرنامج بيطلّع خريطة ألوان لضغط باطن القدم."}},
+ {ic:"🩺",t:{en:"Result interpretation",ar:"تفسير النتيجة"},d:{en:"Therapists analyse the maps to detect loading and balance issues.",ar:"المعالج بيحلل الخرائط عشان يكتشف مشاكل التحميل والاتزان."}}
+];
+let pipeI=0,pipeTimer=null,pipeView=null;
+function pipeLive(st){
+  const top=st.zs.slice().sort((a,b)=>b.P-a.P)[0];
+  switch(pipeI){
+   case 0:return tr({en:`Your weight (${S.kg} kg) puts about <b>${Math.round(st.total)} N</b> on this foot.`,ar:`وزنك (${S.kg} كجم) بيحط حوالي <b>${Math.round(st.total)} نيوتن</b> على القدم دي.`});
+   case 1:return tr({en:`Strongest signal: <b>${ZN.en[top.z.id]}</b> at <b>${Math.round(top.P)} kPa</b>.`,ar:`أقوى إشارة: <b>${ZN.ar[top.z.id]}</b> بضغط <b>${Math.round(top.P)} كيلو باسكال</b>.`});
+   case 2:return tr({en:`<b>${ZONES.length}</b> sensor zones are read and combined: peak <b>${Math.round(st.peak)} kPa</b>, contact area <b>${Math.round(st.area)} cm²</b>.`,ar:`بيتقرا <b>${ZONES.length}</b> منطقة حساسات ويتجمعوا: أقصى ضغط <b>${Math.round(st.peak)} كيلو باسكال</b> ومساحة التلامس <b>${Math.round(st.area)} سم²</b>.`});
+   case 3:return tr({en:"Each zone gets a colour from blue (low) to red (high).",ar:"كل منطقة بتاخد لون من الأزرق (قليل) للأحمر (عالي)."});
+   default:return tr({en:`Load split: forefoot <b>${Math.round((st.g[2]+st.g[3])*100)}%</b>, midfoot <b>${Math.round(st.g[1]*100)}%</b>, rearfoot <b>${Math.round(st.g[0]*100)}%</b>.`,ar:`توزيع الحمل: مقدمة القدم <b>${Math.round((st.g[2]+st.g[3])*100)}%</b> ومنتصفها <b>${Math.round(st.g[1]*100)}%</b> والكعب <b>${Math.round(st.g[0]*100)}%</b>.`});
+  }
+}
+function pipeRender(){
+  const pipe=$("pipe");pipe.innerHTML="";
+  PIPE.forEach((p,i)=>{const b=el("button",i===pipeI?"on":(i<pipeI?"done":""),`<span class="ic">${p.ic}</span><span>${tr(p.t)}</span><span class="n" dir="ltr">${i+1} / 5</span>`);
+    b.onclick=()=>{pipeStop();pipeI=i;pipeRender();};pipe.appendChild(b);});
+  const p=PIPE[pipeI],st=compute(S.phase,S);
+  $("pipeDet").innerHTML=`<div><h3>${pipeI+1}. ${tr(p.t)}</h3><p>${tr(p.d)}</p><div class="live">${pipeLive(st)}</div></div>`+(pipeI===3?'<canvas id="pipeMini" class="mini"></canvas>':'<div style="font-size:54px">'+p.ic+'</div>');
+  if(pipeI===3){pipeView=new MapView($("pipeMini"));pipeView.render(st,{});}
+  $("pipeRun").textContent=pipeTimer?tr({en:"Stop",ar:"إيقاف"}):tr({en:"Run",ar:"تشغيل"});
+}
+function pipeStop(){if(pipeTimer){clearInterval(pipeTimer);pipeTimer=null;}$("pipeRun").textContent=tr({en:"Run",ar:"تشغيل"});}
+$("pipeRun").onclick=()=>{
+  if(pipeTimer){pipeStop();return;}
+  pipeI=0;
+  pipeTimer=setInterval(()=>{pipeI++;if(pipeI>4){pipeI=4;pipeStop();}pipeRender();},1800);
+  pipeRender();
+};
+function drawSensor(){
+  const P=+$("sP").value,dm=+$("sDm").value,r=+$("sR").value;
+  $("sPv").textContent=P;$("sRv").textContent=r;
+  const eps=(dm/1000)/(2*r)*(P/100),ratio=Math.exp(300*eps);
+  $("sStrain").textContent=(eps*100).toFixed(2);$("sRes").textContent=ratio<100?ratio.toFixed(1):Math.round(ratio);
+  const f=fitCanvas($("sensorCv"));if(f){
+    const ctx=f.ctx,w=f.w,h=f.h,xa=40,xb=w-40,yb=h*.58,sag=P/200*30,N=15;
+    const yAt=x=>yb+sag*(1-Math.pow(2*(x-xa)/(xb-xa)-1,2));
+    ctx.fillStyle="#0b1427";ctx.fillRect(0,0,w,h);
+    const al=14+P/200*36,ax=w/2;ctx.strokeStyle="#fb923c";ctx.fillStyle="#fb923c";ctx.lineWidth=4;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(ax,yb-70-al);ctx.lineTo(ax,yb-70);ctx.stroke();ctx.beginPath();ctx.moveTo(ax-9,yb-78);ctx.lineTo(ax+9,yb-78);ctx.lineTo(ax,yb-62);ctx.fill();
+    ctx.font="12px sans-serif";ctx.textAlign="left";ctx.fillText(P+" kPa",ax+14,yb-70-al/2);
+    ctx.fillStyle="#2a3a60";ctx.fillRect(xa-18,yb+8,22,44);ctx.fillRect(xb-4,yb+8,22,44);
+    const th=7+dm/300*9;ctx.strokeStyle="#8fa0c4";ctx.lineWidth=th;ctx.lineCap="butt";
+    ctx.beginPath();for(let x=xa;x<=xb;x+=4)x===xa?ctx.moveTo(x,yAt(x)):ctx.lineTo(x,yAt(x));ctx.stroke();
+    const gap=1.5+Math.min(10,eps*520),seg=(xb-xa)/N;ctx.strokeStyle="#2dd4bf";ctx.lineWidth=5;
+    for(let k=0;k<N;k++){const x0=xa+k*seg+gap/2,x1=xa+(k+1)*seg-gap/2;ctx.beginPath();
+      for(let x=x0;x<=x1;x+=3)x===x0?ctx.moveTo(x,yAt(x)-th/2-3):ctx.lineTo(x,yAt(x)-th/2-3);ctx.lineTo(x1,yAt(x1)-th/2-3);ctx.stroke();}
+    const cur=Math.max(.04,1/Math.pow(ratio,.45));ctx.fillStyle="#16223f";ctx.fillRect(xa,h-26,xb-xa,8);ctx.fillStyle="#facc15";ctx.fillRect(xa,h-26,(xb-xa)*cur,8);
+    ctx.fillStyle="#93a3c7";ctx.font="11px sans-serif";ctx.textAlign="left";ctx.fillText(tr({en:"Current flowing",ar:"التيار المار"}),xa,h-32);
+    ctx.fillStyle="#2dd4bf";ctx.fillText(tr({en:"cracked metal film",ar:"الفيلم المعدني المشروخ"}),xa,yb-th-26);
+    ctx.fillStyle="#8fa0c4";ctx.textAlign="center";ctx.fillText(tr({en:"stainless-steel frame",ar:"إطار الستانلس"}),w/2,yb+sag+th+24);ctx.textAlign="left";
+  }
+  const pts=[];for(let p=0;p<=200;p+=5)pts.push([p,Math.exp(300*((dm/1000)/(2*r)*(p/100)))]);
+  lineChart($("sChart"),pts,{ymax:1000,xmax:200,yTicks:[1,10,100,1000],xTicks:[0,50,100,150,200],marker:[P,Math.min(1000,ratio)],log:true});
+}
+["sP","sDm","sR"].forEach(i=>$(i).addEventListener("input",drawSensor));
+
+/* ===================== ASSESSMENT ===================== */
+const A={type:"static",fmt:"platform",run:0,timers:[]};
+const STEPS={
+ static:[
+  {t:{en:"Stand barefoot at the plate centre",ar:"قف حافي في منتصف المنصة"},d:{en:"Feet shoulder-width apart, arms relaxed, looking forward.",ar:"القدمين بعرض الكتفين، الذراعين مرتخيين، والنظر للأمام."},ms:1800},
+  {t:{en:"Stand still for about 30 seconds",ar:"اثبت لمدة 30 ثانية تقريباً"},d:{en:"Keep a natural weight distribution. (Sped up here: 30 s plays in 6 s.)",ar:"حافظ على توزيع وزنك الطبيعي. (هنا بنسرّع: الـ 30 ثانية بتتعرض في 6 ثواني.)"},ms:6000,bar:true},
+  {t:{en:"Repeat 3 times and average",ar:"كرر 3 مرات واحسب المتوسط"},d:{en:"Three trials are recorded and the average is calculated.",ar:"بيتسجل 3 تجارب ويتحسب متوسطهم."},ms:3000,trials:3}
+ ],
+ dynamic:[
+  {t:{en:"Perform practice trials",ar:"اعمل تجارب تدريبية"},d:{en:"Get used to walking across the plate before recording.",ar:"اتعود على المشي فوق المنصة قبل التسجيل."},ms:2000},
+  {t:{en:"Walk across the plate at normal speed",ar:"امشي فوق المنصة بسرعتك الطبيعية"},d:{en:"Start from a comfortable distance so your walking looks natural.",ar:"ابدأ من مسافة مريحة عشان مشيتك تبقى طبيعية."},ms:3000,bar:true},
+  {t:{en:"Record multiple valid trials",ar:"سجّل كذا تجربة صحيحة"},d:{en:"Several valid trials are recorded for analysis.",ar:"بيتسجل أكتر من تجربة صحيحة عشان التحليل."},ms:2400,trials:3}
+ ]
+};
+function aStop(){A.timers.forEach(clearTimeout);A.timers=[];A.run=0;}
+function aRender(active,pct,trial,done){
+  if(active==null)active=-1;pct=pct||0;trial=trial||0;
+  const ul=$("astepList");ul.innerHTML="";
+  STEPS[A.type].forEach((s,i)=>{
+    const li=el("li",i===active?"on":((i<active||done)?"done":""),`<span class="nb">${(i<active||done)?"✓":i+1}</span><div><b>${tr(s.t)}</b><span class="d">${tr(s.d)}${(s.trials&&i===active)?" — "+tr({en:"Trial",ar:"التجربة"})+" "+trial+"/"+s.trials:""}</span>${(s.bar&&i===active)?`<div class="prog"><i style="width:${pct}%"></i></div>`:""}</div>`);
+    ul.appendChild(li);});
+  $("aDone").textContent=done?tr({en:"✓ Protocol complete",ar:"✓ الفحص اتم"}):"";
+  $("aStart").textContent=A.run?tr({en:"Stop",ar:"إيقاف"}):tr({en:"Start",ar:"ابدأ"});
+  $("fmtNote").textContent=A.fmt==="platform"?tr({en:"Pressure platform: for barefoot static and dynamic testing.",ar:"منصة الضغط: للفحص الثابت والديناميكي والمريض حافي."}):tr({en:"In-shoe system: measures the pressure inside the footwear.",ar:"النظام اللي داخل الحذاء: بيقيس الضغط جوه الجزمة نفسها."});
+}
+function aRun(){
+  aStop();A.run=1;const steps=STEPS[A.type];let i=0;
+  const go=()=>{
+    if(i>=steps.length){A.run=0;aRender(-1,0,0,true);return;}
+    const s=steps[i],start=performance.now();let trial=s.trials?1:0;
+    const frame=()=>{
+      if(!A.run)return;
+      const p=Math.min(1,(performance.now()-start)/s.ms);
+      if(s.trials)trial=Math.min(s.trials,1+Math.floor(p*s.trials));
+      aRender(i,p*100,trial);
+      if(p<1)A.timers.push(setTimeout(frame,80));else{i++;go();}
+    };frame();
+  };go();
+}
+$("aStart").onclick=()=>{if(A.run){aStop();aRender();}else aRun();};
+bindSeg("segAType",v=>{A.type=v;aStop();aRender();metRender();});
+bindSeg("segAFmt",v=>{A.fmt=v;aStop();aRender();});
+const GAIT=[
+ {p:0,t:{en:"Heel strike",ar:"ملامسة الكعب"},d:{en:"Initial contact. Assesses heel pressure and initial loading.",ar:"أول تلامس مع الأرض. بيقيّم ضغط الكعب والتحميل الأولي."}},
+ {p:.5,t:{en:"Mid-stance",ar:"منتصف الخطوة"},d:{en:"The body passes over the foot. Assesses midfoot contact and weight distribution.",ar:"الجسم بيعدّي فوق القدم. بيقيّم تلامس منتصف القدم وتوزيع الوزن."}},
+ {p:.78,t:{en:"Toe-off",ar:"رفع الأصابع"},d:{en:"The heel rises and pressure transfers to the forefoot and toes for propulsion.",ar:"الكعب بيترفع والضغط بينتقل لمقدمة القدم والأصابع عشان الدفع."}}
+];
+let gaitI=0;const gaitView=new MapView($("gaitCv"));
+function gaitRender(){
+  const c=$("gaitChips");c.innerHTML="";
+  GAIT.forEach((g,i)=>{const b=el("button","chip"+(i===gaitI?" on":""),tr(g.t));b.onclick=()=>{gaitI=i;gaitRender();};c.appendChild(b);});
+  $("gaitTxt").innerHTML=`<b>${tr(GAIT[gaitI].t)}</b><br>${tr(GAIT[gaitI].d)}`;
+}
+function gaitDraw(){gaitView.render(compute(GAIT[gaitI].p,{kg:S.kg,motion:"walking",shoe:S.shoe,foot:S.foot}),{});}
+const METS=[
+ {k:"ppp",n:{en:"Peak plantar pressure (PPP)",ar:"أقصى ضغط في باطن القدم (PPP)"},d:{en:"Highest pressure in a specific area.",ar:"أعلى ضغط في منطقة معينة."}},
+ {k:"mean",n:{en:"Mean pressure",ar:"متوسط الضغط"},d:{en:"Average pressure across the contact area.",ar:"متوسط الضغط على مساحة التلامس."}},
+ {k:"area",n:{en:"Contact area",ar:"مساحة التلامس"},d:{en:"Foot surface touching the ground.",ar:"الجزء من القدم الملامس للأرض."}},
+ {k:"pti",n:{en:"Pressure-time integral (PTI)",ar:"تكامل الضغط والزمن (PTI)"},d:{en:"Accumulated pressure over time.",ar:"الضغط المتراكم على مدار الوقت."}},
+ {k:"cop",n:{en:"Centre of pressure (COP)",ar:"مركز الضغط (COP)"},d:{en:"Resultant pressure location. Normal path: heel → forefoot → big toe.",ar:"مكان محصلة الضغط. المسار الطبيعي: الكعب ← مقدمة القدم ← الإصبع الكبير."}},
+ {k:"wd",n:{en:"Weight distribution",ar:"توزيع الوزن"},d:{en:"Percentage of body weight per foot.",ar:"نسبة وزن الجسم على كل قدم."}}
+];
+function metRender(){
+  const stat=A.type==="static";
+  const cfg={kg:S.kg,motion:stat?"standing":"walking",shoe:S.shoe,foot:S.foot},sm=summary(cfg);
+  $("metLead").textContent=stat?tr({en:"Values for a standing (static) test with your current weight, shoe and foot type.",ar:"قيم فحص الوقوف (الثابت) بالوزن والجزمة وشكل القدم الحاليين."}):tr({en:"Values for a walking (dynamic) test with your current weight, shoe and foot type.",ar:"قيم فحص المشي (الديناميكي) بالوزن والجزمة وشكل القدم الحاليين."});
+  const copPct=sm.cop?Math.round((610-sm.cop.y)/(610-100)*100):0;
+  const val={ppp:`${Math.round(sm.ppp)} <span class="u">kPa</span>`,mean:`${Math.round(sm.mean)} <span class="u">kPa</span>`,area:`${Math.round(sm.area)} <span class="u">cm²</span>`,
+    pti:`${sm.pti<10?sm.pti.toFixed(1):Math.round(sm.pti)} <span class="u">kPa·s</span>`,
+    cop:stat?tr({en:`${copPct}% from heel`,ar:`${copPct}% من الكعب`}):tr({en:"Heel → forefoot → big toe",ar:"الكعب ← المقدمة ← الإصبع الكبير"}),
+    wd:stat?"50% / 50%":`${Math.round(sm.force*100)}% ${tr({en:"BW",ar:"من وزن الجسم"})}`};
+  const g=$("metGrid");g.innerHTML="";
+  METS.forEach(m=>g.appendChild(el("div","m",`<div class="k">${tr(m.n)}</div><div class="v${(m.k==="cop"||m.k==="wd")?" sm":""}">${val[m.k]}</div><div class="def">${tr(m.d)}</div>`)));
+  $("abn").textContent=tr({en:"Signs of abnormal pressure: excessive medial/lateral loading, foot deformities, abnormal gait, altered arch contact, or high-risk diabetic ulcer zones.",ar:"علامات الضغط غير الطبيعي: تحميل زيادة على الجانب الداخلي أو الخارجي، تشوهات في القدم، مشية غير طبيعية، تغيّر في تلامس القوس، أو مناطق عالية الخطورة لقرح القدم السكرية."});
+  const eq=[{en:"Pressure plate (sensors)",ar:"منصة الضغط (الحساسات)"},{en:"Computer",ar:"كمبيوتر"},{en:"Analysis software",ar:"برنامج التحليل"},{en:"Optional in-shoe sensors",ar:"حساسات داخل الحذاء (اختياري)"}];
+  const e=$("equip");e.innerHTML="";eq.forEach(x=>e.appendChild(el("span","chip",tr(x))));
+}
+function assessRender(){aRender();gaitRender();metRender();}
+
+/* ===================== REGIONS ===================== */
+const reg={sel:0,foot:"normal",move:"standing"};const regView=new MapView($("regCv"));
+function regState(){return compute(reg.move==="walking"?.5:0,{kg:S.kg,motion:reg.move,shoe:"barefoot",foot:reg.foot});}
+function regRender(){
+  const st=regState(),tot=st.zs.reduce((a,e)=>a+e.F,0)||1,L=$("regList");L.innerHTML="";
+  regionDefs.forEach((r,i)=>{
+    const es=st.zs.filter(e=>r.zones.indexOf(e.z.id)>=0),pct=es.reduce((a,e)=>a+e.F,0)/tot*100,pk=Math.max.apply(null,es.map(e=>e.P));
+    const d=el("div","reg"+(i===reg.sel?" on":""),`<i style="background:rgb(${r.c})"></i><div>${tr(r)}<small>${tr({en:"peak",ar:"أقصى ضغط"})} ${Math.round(pk)} kPa</small></div><b>${Math.round(pct)}%</b>`);
+    d.onclick=()=>{reg.sel=i;regRender();};L.appendChild(d);
+  });
+  const mid=regionDefs[2].zones,midPct=st.zs.filter(e=>mid.indexOf(e.z.id)>=0).reduce((a,e)=>a+e.F,0)/tot*100;
+  $("regNote").textContent=tr({en:`Midfoot carries ${Math.round(midPct)}% of the load. ${reg.foot==="flat"?"With a flat foot this share rises, because the arch touches the ground.":"Switch to Flat foot to see this share rise."}`,ar:`منتصف القدم شايل ${Math.round(midPct)}% من الحمل. ${reg.foot==="flat"?"مع القدم المسطحة النسبة دي بتزيد لأن القوس بيلمس الأرض.":"بدّل لقدم مسطحة وشوف النسبة بتزيد."}`});
+  regDraw();
+}
+function regDraw(){
+  regView.render(regState(),{zoneFill:e=>{const i=regionDefs.findIndex(r=>r.zones.indexOf(e.z.id)>=0);const c=regionDefs[i].c;return [c[0],c[1],c[2],i===reg.sel?.95:.35];}});
+}
+bindSeg("segRegMode",v=>{reg.foot=v;regRender();});
+bindSeg("segRegMove",v=>{reg.move=v;regRender();});
+$("regCv").addEventListener("pointerdown",ev=>{
+  const r=$("regCv").getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*300,y=(ev.clientY-r.top)/r.height*640;
+  let best=null,bd=1e9;ZONES.forEach(z=>{const d=Math.hypot(z.x-x,z.y-y);if(d<z.r*1.1&&d<bd){bd=d;best=z;}});
+  if(best){reg.sel=regionDefs.findIndex(r=>r.zones.indexOf(best.id)>=0);regRender();}
+});
+
+/* ===================== READ ===================== */
+function cdUpdate(){
+  const v=+$("cdV").value,t=norm(v),c=ramp(t);
+  $("cdSw").style.background=`rgb(${c[0]},${c[1]},${c[2]})`;$("cdVal").textContent=v+" kPa";
+  $("cdTxt").textContent=t<.5?tr({en:"Blue/green: lower pressure",ar:"أزرق/أخضر: ضغط أقل"}):(t<.7?tr({en:"Yellow: moderate pressure",ar:"أصفر: ضغط متوسط"}):tr({en:"Orange/red: higher pressure",ar:"برتقالي/أحمر: ضغط أعلى"}));
+}
+$("cdV").addEventListener("input",cdUpdate);
+const copView=new MapView($("copCv"));let copPath=[];
+function copCalc(){copPath=[];const cfg={kg:S.kg,motion:"walking",shoe:"barefoot",foot:"normal"};for(let i=0;i<=80;i++){const st=compute(i/80,cfg);if(st.cop&&st.force>.2)copPath.push(st.cop);}}
+function copDraw(t){
+  if(!copPath.length)copCalc();
+  const k=Math.min(copPath.length-1,Math.floor(t*(copPath.length-1)));
+  copView.render(null,{noHeat:true,copPath:copPath,cop:copPath[k],copR:8});
+  $("copTxt").innerHTML=tr({en:"<b>How to read it:</b> the line is the path of the COP during the stance phase. A typical path starts at the heel and moves forward toward the forefoot and toes.",ar:"<b>إزاي تقرأه:</b> الخط هو مسار مركز الضغط أثناء مرحلة الارتكاز. المسار المعتاد بيبدأ من الكعب وبيتحرك لقدام ناحية مقدمة القدم والأصابع."});
+}
+const QCASES=[
+ {cfg:{foot:"normal",shoe:"barefoot"},a:0},
+ {cfg:{foot:"flat",shoe:"barefoot"},a:1},
+ {cfg:{foot:"high",shoe:"barefoot"},a:2},
+ {cfg:{foot:"normal",shoe:"heels"},a:3}
+];
+const QOPT=[
+ {en:"Fairly balanced loading",ar:"تحميل متوازن نسبياً"},
+ {en:"Flat foot (more midfoot pressure)",ar:"قدم مسطحة (ضغط أكبر في منتصف القدم)"},
+ {en:"High arch (little midfoot contact)",ar:"قوس عالي (تلامس قليل في منتصف القدم)"},
+ {en:"Forefoot overload (e.g. high heels)",ar:"حمل زيادة على مقدمة القدم (زي الكعب العالي)"}
+];
+const QFB=[
+ {en:"Pressure moves between heel and forefoot with only a little under the arch: a balanced pattern.",ar:"الضغط موزع بين الكعب والمقدمة وقليل تحت القوس: نمط متوازن."},
+ {en:"The arch touches the ground, so the midfoot region lights up.",ar:"القوس بيلمس الأرض فمنطقة منتصف القدم بتظهر بوضوح."},
+ {en:"Almost nothing under the arch: the load goes to the heel and forefoot.",ar:"تقريباً مفيش حاجة تحت القوس: الحمل رايح للكعب والمقدمة."},
+ {en:"The heel is barely loaded and the metatarsal heads and toes take the weight.",ar:"الكعب شبه فاضي، ورؤوس مشط القدم والأصابع هي اللي شايلة الوزن."}
+];
+const Q={order:[0,1,2,3],i:0,done:false,score:0};const quizView=new MapView($("quizCv"));
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function qCountTxt(){$("qCount").textContent=tr({en:`Question ${Q.i+1} of ${QCASES.length} · Score ${Q.score}`,ar:`السؤال ${Q.i+1} من ${QCASES.length} · النتيجة ${Q.score}`});}
+function quizRender(){
+  const c=QCASES[Q.order[Q.i]];qCountTxt();
+  const o=$("qOpts");o.innerHTML="";
+  QOPT.forEach((t,i)=>{const b=el("button","",tr(t));b.onclick=()=>{
+    if(Q.done)return;Q.done=true;if(i===c.a)Q.score++;
+    Array.from(o.children).forEach((x,k)=>{x.disabled=true;if(k===c.a)x.classList.add("right");else if(k===i)x.classList.add("wrong");});
+    $("qFb").style.display="block";$("qFb").textContent=(i===c.a?"✓ ":"✗ ")+tr(QFB[c.a]);
+    $("qNext").style.display="inline-block";$("qNext").textContent=Q.i<QCASES.length-1?tr({en:"Next",ar:"التالي"}):tr({en:"Play again",ar:"العب تاني"});
+    qCountTxt();
+  };o.appendChild(b);});
+  if(!Q.done){$("qFb").style.display="none";$("qNext").style.display="none";}
+  quizDraw();
+}
+function quizDraw(){const c=QCASES[Q.order[Q.i]];quizView.render(compute(0,{kg:70,motion:"standing",shoe:c.cfg.shoe,foot:c.cfg.foot}),{});}
+$("qNext").onclick=()=>{
+  Q.done=false;
+  if(Q.i<QCASES.length-1)Q.i++;else{Q.i=0;Q.score=0;Q.order=shuffle([0,1,2,3]);}
+  quizRender();
+};
+
+/* ===================== CLINICAL ===================== */
+const d1a=new MapView($("d1a")),d1b=new MapView($("d1b")),d2l=new MapView($("d2l"),{mirror:true}),d2r=new MapView($("d2r")),
+  d3=[new MapView($("d3a")),new MapView($("d3b")),new MapView($("d3c"))],d4=new MapView($("d4"));
+function clinicalDraw(){
+  const thr=+$("thr").value;$("thrV").textContent=thr;
+  const ca={kg:S.kg,motion:"walking",shoe:"barefoot",foot:"normal"},cb={kg:S.kg,motion:"walking",shoe:"insole",foot:"normal"};
+  const sa=compute(.78,ca),sb=compute(.78,cb);
+  d1a.render(sa,{threshold:thr});d1b.render(sb,{threshold:thr});
+  const na=sa.zs.filter(e=>e.P>thr).length,nb=sb.zs.filter(e=>e.P>thr).length;
+  $("d1as").innerHTML=tr({en:`Peak <em>${Math.round(sa.peak)}</em> kPa · zones over limit: <em>${na}</em>`,ar:`أقصى ضغط <em>${Math.round(sa.peak)}</em> kPa · مناطق فوق الحد: <em>${na}</em>`});
+  $("d1bs").innerHTML=tr({en:`Peak <em>${Math.round(sb.peak)}</em> kPa · zones over limit: <em>${nb}</em>`,ar:`أقصى ضغط <em>${Math.round(sb.peak)}</em> kPa · مناطق فوق الحد: <em>${nb}</em>`});
+  const red=Math.round((1-sb.peak/sa.peak)*100);
+  $("d1n").textContent=tr({en:`Dashed rings mark zones above ${thr} kPa. The insole spreads the load and lowers the peak by about ${red}%.`,ar:`الدوائر المتقطعة بتوضح المناطق اللي فوق ${thr} kPa. النعل بيوزع الحمل ويقلل أقصى ضغط بحوالي ${red}%.`});
+  const wk=+$("wk").value,k=1-Math.exp(-wk/4),aff=35+15*k,hl=100-aff;
+  $("wkV").textContent=wk;$("d2a").textContent=Math.round(aff);$("d2s").textContent=Math.round(aff/hl*100);
+  const base={kg:S.kg,motion:"standing",shoe:"barefoot",foot:"normal"};
+  d2l.render(compute(0,Object.assign({fs:aff/50},base)),{});d2r.render(compute(0,Object.assign({fs:hl/50},base)),{});
+  const bw=tr({en:"of body weight",ar:"من وزن الجسم"});
+  $("d2ls").innerHTML=`<em>${Math.round(aff)}%</em> ${bw}`;$("d2rs").innerHTML=`<em>${Math.round(hl)}%</em> ${bw}`;
+  const pts=[];for(let w=0;w<=12;w+=.5){const kk=1-Math.exp(-w/4);pts.push([w,(35+15*kk)/(65-15*kk)*100]);}
+  lineChart($("d2c"),pts,{ymax:100,xmax:12,yTicks:[0,50,100],xTicks:[0,4,8,12],marker:[wk,aff/hl*100]});
+  ["normal","flat","high"].forEach((f,i)=>{
+    const st=compute(0,{kg:S.kg,motion:"standing",shoe:"barefoot",foot:f});d3[i].render(st,{});
+    $("d3"+"abc"[i]+"s").innerHTML=tr({en:`Midfoot load <em>${Math.round(st.g[1]*100)}%</em>`,ar:`حمل منتصف القدم <em>${Math.round(st.g[1]*100)}%</em>`});
+  });
+}
+$("thr").addEventListener("input",clinicalDraw);$("wk").addEventListener("input",clinicalDraw);
+const sw={x:0,y:0,pts:[],mode:"open",len:0};
+function swayReset(){sw.x=0;sw.y=0;sw.pts=[];sw.len=0;}
+bindSeg("segSway",v=>{sw.mode=v;swayReset();});
+function swayTick(dt){
+  const s=sw.mode==="open"?10:24,k=1.6,sd=s*Math.sqrt(2*k);
+  const gauss=()=>{let u=0;for(let i=0;i<4;i++)u+=Math.random();return (u-2)*1.7;};
+  const nx=sw.x+(-k*sw.x*dt/1000)+sd*Math.sqrt(dt/1000)*gauss()*.55,ny=sw.y+(-k*sw.y*dt/1000)+sd*Math.sqrt(dt/1000)*gauss()*.7;
+  sw.len+=Math.hypot(nx-sw.x,ny-sw.y)*CM;sw.x=nx;sw.y=ny;
+  sw.pts.push({x:150+sw.x,y:440+sw.y});if(sw.pts.length>240)sw.pts.shift();
+  const n=sw.pts.length,mx=sw.pts.reduce((a,p)=>a+p.x,0)/n,my=sw.pts.reduce((a,p)=>a+p.y,0)/n;
+  const vx=sw.pts.reduce((a,p)=>a+Math.pow(p.x-mx,2),0)/n,vy=sw.pts.reduce((a,p)=>a+Math.pow(p.y-my,2),0)/n;
+  const area=Math.PI*4*Math.sqrt(vx*vy)*CM*CM;
+  $("d4a").textContent=area.toFixed(1);$("d4p").textContent=Math.round(sw.len);
+  d4.render(null,{noHeat:true,trail:sw.pts.slice(-120),cop:sw.pts[n-1],copR:7});
+}
+
+/* ===================== language ===================== */
+function applyLang(){
+  document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+  document.querySelectorAll("[data-en]").forEach(e=>{e.textContent=e.dataset[lang]!=null?e.dataset[lang]:e.dataset.en;});
+  $("lang").textContent=lang==="ar"?"English":"العربية";
+  document.title="StepSense — "+(lang==="ar"?"مستكشف ضغط القدم":"Foot Pressure Explorer");
+  syncPlay();pipeRender();assessRender();regRender();cdUpdate();quizRender();clinicalDraw();
+  if(activeTab==="how")drawSensor();
+}
+$("lang").addEventListener("click",()=>{lang=lang==="en"?"ar":"en";applyLang();});
+
+/* ===================== main loop ===================== */
+let last=performance.now(),copT=0;
+function frame(now){
+  const dt=Math.min(100,now-last);last=now;
+  switch(activeTab){
+    case "explore":tickExplore(dt);break;
+    case "how":if(pipeI===3&&$("pipeMini")&&pipeView)pipeView.render(compute(S.phase,S),{});break;
+    case "assess":gaitDraw();break;
+    case "regions":regDraw();break;
+    case "read":copT=(copT+dt/2600)%1;copDraw(copT);quizDraw();break;
+    case "clinical":clinicalDraw();swayTick(dt);break;
+  }
+  requestAnimationFrame(frame);
+}
+window.addEventListener("resize",()=>{if(activeTab==="how")drawSensor();});
+setSeg("segMotion",S.motion);setSeg("segShoe",S.shoe);setSeg("segFoot",S.foot);
+setSeg("segAType",A.type);setSeg("segAFmt",A.fmt);setSeg("segRegMode",reg.foot);setSeg("segRegMove",reg.move);setSeg("segSway",sw.mode);
+Q.order=shuffle([0,1,2,3]);
+applyLang();
+showTab((location.hash||"").replace("#","")||"explore");
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
